@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>出張持ち物確認アプリ</title>
+    <!-- Tailwind CSS (CDN) をスタイリングとレスポンシブ対応に使用 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons (CDN) をモダンなアイコン表示に使用 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* チェックが入ったときの取り消し線と透過アニメーション */
+        .checked-item {
+            text-decoration: line-through;
+            color: #94a3b8;
+            transition: all 0.2s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- ヘッダー -->
+    <header class="bg-indigo-600 text-white shadow-md sticky top-0 z-10">
+        <div class="max-w-4xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i data-lucide="briefcase" class="w-6 h-6"></i>
+                <h1 class="text-xl font-bold tracking-wider">出張持ち物チェッカー</h1>
+            </div>
+            <button id="reset-btn" class="flex items-center space-x-1 bg-indigo-700 hover:bg-indigo-800 active:scale-95 text-white text-sm font-semibold py-2 px-3 rounded-lg transition-all duration-150">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                <span>出張終了 (リセット)</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-6">
+        
+        <!-- 進捗ダッシュボード -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm mb-6 border border-slate-100">
+            <h2 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2">パッキング進捗</h2>
+            <div class="flex items-end justify-between mb-2">
+                <span id="progress-text" class="text-3xl font-extrabold text-indigo-600">0%</span>
+                <span id="progress-count" class="text-sm text-slate-500">0 / 0 個完了</span>
+            </div>
+            <!-- プログレスバー -->
+            <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                <div id="progress-bar" class="bg-indigo-600 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- カスタム持ち物追加フォーム -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm mb-6 border border-slate-100">
+            <h2 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-3">特有の持ち物を追加</h2>
+            <form id="add-item-form" class="flex gap-2">
+                <input 
+                    type="text" 
+                    id="new-item-input" 
+                    placeholder="例: 会議用の資料、お土産など..." 
+                    class="flex-grow px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm transition-all"
+                    required
+                >
+                <button 
+                    type="submit" 
+                    class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white px-5 py-3 rounded-xl font-medium text-sm flex items-center gap-1 shrink-0 transition-all"
+                >
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>追加</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- 持ち物リストセクション -->
+        <div class="space-y-4">
+            
+            <!-- 標準的な持ち物リスト (削除不可) -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+                <div class="flex items-center gap-2 mb-4">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-indigo-500"></i>
+                    <h3 class="font-bold text-slate-700">標準持ち物リスト (常時掲載)</h3>
+                </div>
+                <div id="standard-list" class="divide-y divide-slate-100">
+                    <!-- JSで動的に追加されます -->
+                </div>
+            </div>
+
+            <!-- カスタム持ち物リスト (削除可能) -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+                <div class="flex items-center gap-2 mb-4">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-amber-500"></i>
+                    <h3 class="font-bold text-slate-700">今回の出張特有の持ち物</h3>
+                </div>
+                <div id="custom-list" class="divide-y divide-slate-100">
+                    <!-- JSで動的に追加されます -->
+                </div>
+                <!-- 特有アイテムが空の時の表示 -->
+                <div id="empty-custom-state" class="text-center py-6 text-slate-400 text-sm hidden">
+                    追加された特有の持ち物はありません。上のフォームから追加してください。
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- フッター -->
+    <footer class="bg-slate-100 border-t border-slate-200 py-6 mt-8">
+        <div class="max-w-4xl mx-auto px-4 text-center text-xs text-slate-500">
+            <p>出張持ち物チェッカー &copy; 2026</p>
+            <p class="mt-1">※このアプリのデータはブラウザ（LocalStorage）に自動保存されています。</p>
+        </div>
+    </footer>
+
+    <!-- 確認モーダル（リセット用） -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+            <div class="flex items-center space-x-3 text-amber-600 mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                <h4 class="text-lg font-bold text-slate-800">出張データをリセットしますか？</h4>
+            </div>
+            <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+                現在のパッキング完了状態をすべて未チェックに戻し、今回追加した「特有の持ち物」をすべて削除して初期状態に戻します。よろしいですか？
+            </p>
+            <div class="flex justify-end space-x-3">
+                <button id="modal-cancel-btn" class="px-4 py-2 text-sm font-semibold text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all">
+                    キャンセル
+                </button>
+                <button id="modal-confirm-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-all">
+                    リセットする
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- アプリスクリプト -->
+    <script>
+        // 常時表示される標準持ち物リスト
+        const INITIAL_STANDARD_ITEMS = [
+            "充電器", "コンセントアダプター", "薬", "髭剃り", "制汗剤", 
+            "マスク", "航空券", "パスポート", "電話ローミング", "ESTA"
+        ];
+
+        // 状態管理
+        let state = {
+            // 標準アイテムのチェック状態 { 'アイテム名': boolean }
+            standardChecked: {},
+            // カスタムアイテムのリスト [ { id: string, name: string, checked: boolean } ]
+            customItems: []
+        };
+
+        // DOMの参照取得
+        const standardListEl = document.getElementById('standard-list');
+        const customListEl = document.getElementById('custom-list');
+        const emptyCustomStateEl = document.getElementById('empty-custom-state');
+        const addItemForm = document.getElementById('add-item-form');
+        const newItemInput = document.getElementById('new-item-input');
+        const progressTextEl = document.getElementById('progress-text');
+        const progressCountEl = document.getElementById('progress-count');
+        const progressBarEl = document.getElementById('progress-bar');
+        const resetBtn = document.getElementById('reset-btn');
+        
+        // モーダル関連
+        const confirmModal = document.getElementById('confirm-modal');
+        const modalCancelBtn = document.getElementById('modal-cancel-btn');
+        const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+
+        // アプリケーションの初期化
+        function init() {
+            loadState();
+            render();
+            setupEventListeners();
+            lucide.createIcons(); // アイコンレンダリング
+        }
+
+        // ローカルストレージからのロード
+        function loadState() {
+            const savedState = localStorage.getItem('trip_packing_state');
+            if (savedState) {
+                try {
+                    state = JSON.parse(savedState);
+                } catch (e) {
+                    console.error("データの読み込みに失敗しました。初期化します。", e);
+                    resetToDefaultState();
+                }
+            } else {
+                resetToDefaultState();
+            }
+        }
+
+        // 状態をデフォルトにリセット（内部状態のみ）
+        function resetToDefaultState() {
+            state.standardChecked = {};
+            INITIAL_STANDARD_ITEMS.forEach(item => {
+                state.standardChecked[item] = false;
+            });
+            state.customItems = [];
+        }
+
+        // ローカルストレージへ保存
+        function saveState() {
+            localStorage.setItem('trip_packing_state', JSON.stringify(state));
+            updateProgress();
+        }
+
+        // 進捗度（％と個数）の計算と表示更新
+        function updateProgress() {
+            const totalStandard = INITIAL_STANDARD_ITEMS.length;
+            const checkedStandard = Object.values(state.standardChecked).filter(Boolean).length;
+
+            const totalCustom = state.customItems.length;
+            const checkedCustom = state.customItems.filter(item => item.checked).length;
+
+            const totalCount = totalStandard + totalCustom;
+            const checkedCount = checkedStandard + checkedCustom;
+
+            const percentage = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
+
+            progressTextEl.textContent = `${percentage}%`;
+            progressCountEl.textContent = `${checkedCount} / ${totalCount} 個パッキング済`;
+            progressBarEl.style.width = `${percentage}%`;
+        }
+
+        // 画面の再描画
+        function render() {
+            renderStandardList();
+            renderCustomList();
+            updateProgress();
+            lucide.createIcons();
+        }
+
+        // 標準リストのレンダリング
+        function renderStandardList() {
+            standardListEl.innerHTML = '';
+            INITIAL_STANDARD_ITEMS.forEach(item => {
+                const isChecked = state.standardChecked[item] || false;
+                
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'flex items-center py-3.5 px-1 hover:bg-slate-50/50 transition-colors duration-150';
+                
+                itemDiv.innerHTML = `
+                    <label class="flex items-center space-x-3 w-full cursor-pointer select-none">
+                        <input type="checkbox" 
+                               class="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" 
+                               ${isChecked ? 'checked' : ''} 
+                               onchange="toggleStandardItem('${item}')">
+                        <span class="text-sm font-medium transition-all ${isChecked ? 'checked-item' : 'text-slate-700'}">${item}</span>
+                    </label>
+                `;
+                standardListEl.appendChild(itemDiv);
+            });
+        }
+
+        // カスタムリストのレンダリング
+        function renderCustomList() {
+            customListEl.innerHTML = '';
+            
+            if (state.customItems.length === 0) {
+                emptyCustomStateEl.classList.remove('hidden');
+            } else {
+                emptyCustomStateEl.classList.add('hidden');
+                
+                state.customItems.forEach(item => {
+                    const itemDiv = document.createElement('div');
+                    itemDiv.className = 'flex items-center justify-between py-3 px-1 hover:bg-slate-50/50 transition-colors duration-150';
+                    
+                    itemDiv.innerHTML = `
+                        <label class="flex items-center space-x-3 w-full cursor-pointer select-none">
+                            <input type="checkbox" 
+                                   class="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" 
+                                   ${item.checked ? 'checked' : ''} 
+                                   onchange="toggleCustomItem('${item.id}')">
+                            <span class="text-sm font-medium transition-all ${item.checked ? 'checked-item' : 'text-slate-700'}">${item.name}</span>
+                        </label>
+                        <button onclick="deleteCustomItem('${item.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors" title="削除">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    `;
+                    customListEl.appendChild(itemDiv);
+                });
+            }
+        }
+
+        // 標準アイテムのチェック切り替え
+        window.toggleStandardItem = function(itemName) {
+            state.standardChecked[itemName] = !state.standardChecked[itemName];
+            saveState();
+            render();
+        };
+
+        // カスタムアイテムのチェック切り替え
+        window.toggleCustomItem = function(itemId) {
+            const item = state.customItems.find(i => i.id === itemId);
+            if (item) {
+                item.checked = !item.checked;
+                saveState();
+                render();
+            }
+        };
+
+        // カスタムアイテムの削除
+        window.deleteCustomItem = function(itemId) {
+            state.customItems = state.customItems.filter(i => i.id !== itemId);
+            saveState();
+            render();
+        };
+
+        // イベントリスナー設定
+        function setupEventListeners() {
+            // カスタム持ち物の追加
+            addItemForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const name = newItemInput.value.trim();
+                if (!name) return;
+
+                // 新しいカスタムアイテムのオブジェクトを作成
+                const newItem = {
+                    id: Date.now().toString(),
+                    name: name,
+                    checked: false
+                };
+
+                state.customItems.push(newItem);
+                newItemInput.value = ''; // 入力欄クリア
+                
+                saveState();
+                render();
+            });
+
+            // リセットモーダルの開閉
+            resetBtn.addEventListener('click', function() {
+                confirmModal.classList.remove('hidden');
+            });
+
+            modalCancelBtn.addEventListener('click', function() {
+                confirmModal.classList.add('hidden');
+            });
+
+            // モーダルの背景クリックで閉じる
+            confirmModal.addEventListener('click', function(e) {
+                if (e.target === confirmModal) {
+                    confirmModal.classList.add('hidden');
+                }
+            });
+
+            // 確実なリセット処理
+            modalConfirmBtn.addEventListener('click', function() {
+                resetToDefaultState();
+                saveState();
+                render();
+                confirmModal.classList.add('hidden');
+            });
+        }
+
+        // アプリケーション起動
+        window.onload = init;
+    </script>
+</body>
+</html>
